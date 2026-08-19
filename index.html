@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Recognition HR & Attendance Portal</title>
+    <!-- Tailwind CSS para sa modern UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- face-api.js CDN para sa AI Face Recognition -->
+    <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <nav class="bg-slate-800 border-b border-slate-700 px-6 py-4 flex justify-between items-center shadow-lg">
+        <div class="flex items-center space-x-3">
+            <div class="bg-blue-600 p-2 rounded-lg font-bold text-xl">👁️</div>
+            <span class="font-bold text-xl tracking-wide">SmartFace HR System</span>
+        </div>
+        <div id="user-session" class="hidden flex items-center space-x-4">
+            <span id="session-badge" class="px-3 py-1 bg-blue-500/20 text-blue-400 rounded-full text-sm font-semibold"></span>
+            <button onclick="logout()" class="text-sm bg-red-600 hover:bg-red-700 px-4 py-2 rounded-lg font-semibold transition">Logout</button>
+        </div>
+    </nav>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-5xl w-full mx-auto p-6 flex flex-col justify-center">
+
+        <!-- 1. LOGIN SCREEN -->
+        <div id="screen-login" class="bg-slate-800 p-8 rounded-2xl border border-slate-700 shadow-2xl max-w-md mx-auto w-full space-y-6">
+            <div class="text-center space-y-2">
+                <h2 class="text-2xl font-bold">Portal Login</h2>
+                <p class="text-slate-400 text-sm">Pumili ng role para pumasok sa system</p>
+            </div>
+
+            <!-- Role Switcher -->
+            <div class="grid grid-cols-2 gap-2 p-1 bg-slate-900 rounded-xl">
+                <button onclick="setLoginRole('staff')" id="btn-role-staff" class="py-2 text-sm font-semibold rounded-lg bg-blue-600 text-white">Staff (Attendance)</button>
+                <button onclick="setLoginRole('admin')" id="btn-role-admin" class="py-2 text-sm font-semibold rounded-lg text-slate-400 hover:text-white">Admin (Registration)</button>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Username / ID</label>
+                    <input type="text" id="login-username" placeholder="Enter Username / Staff ID" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500">
+                </div>
+                <div id="password-group" class="hidden">
+                    <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Password</label>
+                    <input type="password" id="login-password" placeholder="••••••••" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500">
+                </div>
+                <button onclick="handleLogin()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-xl shadow-lg transition">Login to System</button>
+                <div id="login-msg" class="text-center text-sm"></div>
+            </div>
+        </div>
+
+        <!-- 2. ADMIN DASHBOARD (Face Registration) -->
+        <div id="screen-admin" class="hidden space-y-6">
+            <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700">
+                <h2 class="text-2xl font-bold">Admin Panel: Register New Staff</h2>
+                <p class="text-slate-400 text-sm">Mag-ipon ng pangalan at mag-scan ng mukha ng bagong empleyado</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Registration Form -->
+                <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700 space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Employee ID</label>
+                        <input type="text" id="reg-id" placeholder="e.g. EMP-2026-01" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Full Name</label>
+                        <input type="text" id="reg-name" placeholder="e.g. Maria Santos" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Department</label>
+                        <input type="text" id="reg-dept" placeholder="e.g. Operations" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500">
+                    </div>
+                    <button onclick="captureAndRegister()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl shadow-lg transition flex items-center justify-center space-x-2">
+                        <span>📷</span>
+                        <span>Scan Face & Save Staff</span>
+                    </button>
+                    <div id="reg-status" class="text-sm font-medium text-center"></div>
+                </div>
+
+                <!-- Live Camera Preview -->
+                <div class="bg-slate-800 p-4 rounded-2xl border border-slate-700 flex flex-col items-center justify-center relative min-h-[300px]">
+                    <video id="video-admin" autoplay playsinline class="w-full h-full object-cover rounded-xl bg-slate-900"></video>
+                    <span class="absolute top-6 left-6 bg-slate-900/80 backdrop-blur px-3 py-1 rounded-full text-xs font-semibold text-slate-300">Live Registration Camera</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. STAFF DASHBOARD (Face Attendance Log-In / Log-Out) -->
+        <div id="screen-staff" class="hidden space-y-6">
+            <div class="text-center space-y-2">
+                <h2 class="text-3xl font-extrabold">Staff Attendance Kiosk</h2>
+                <p class="text-slate-400">Pumili ng action bago humarap sa face scanner</p>
+            </div>
+
+            <!-- Attendance Action Selector -->
+            <div class="flex justify-center space-x-4 max-w-md mx-auto">
+                <button onclick="setLogType('IN')" id="btn-in" class="flex-1 py-3 px-6 rounded-xl font-bold bg-emerald-600 text-white shadow-lg border-2 border-emerald-400">
+                    🟢 LOG IN
+                </button>
+                <button onclick="setLogType('OUT')" id="btn-out" class="flex-1 py-3 px-6 rounded-xl font-bold bg-slate-800 text-slate-400 border border-slate-700 hover:text-white">
+                    🔴 LOG OUT
+                </button>
+            </div>
+
+            <!-- Camera & Scanner Window -->
+            <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700 max-w-2xl mx-auto w-full space-y-4">
+                <div class="relative bg-black rounded-xl overflow-hidden aspect-video flex justify-center items-center">
+                    <video id="video-staff" autoplay playsinline class="w-full h-full object-cover"></video>
+                    <div class="absolute inset-0 border-2 border-dashed border-blue-500/50 rounded-xl pointer-events-none"></div>
+                </div>
+                <div id="staff-scan-status" class="p-4 bg-slate-900 text-center rounded-xl font-semibold text-slate-300 border border-slate-700">
+                    Initializing Face Scanner...
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        let currentRole = 'staff';
+        let logType = 'IN';
+        let registeredUsers = JSON.parse(localStorage.getItem('face_hr_users') || '[]');
+        let faceMatcher = null;
+
+        function setLoginRole(role) {
+            currentRole = role;
+            document.getElementById('btn-role-staff').className = role === 'staff' ? "py-2 text-sm font-semibold rounded-lg bg-blue-600 text-white" : "py-2 text-sm font-semibold rounded-lg text-slate-400 hover:text-white";
+            document.getElementById('btn-role-admin').className = role === 'admin' ? "py-2 text-sm font-semibold rounded-lg bg-blue-600 text-white" : "py-2 text-sm font-semibold rounded-lg text-slate-400 hover:text-white";
+            document.getElementById('password-group').classList.toggle('hidden', role !== 'admin');
+        }
+
+        function handleLogin() {
+            const user = document.getElementById('login-username').value.trim();
+            const pass = document.getElementById('login-password').value.trim();
+            const msg = document.getElementById('login-msg');
+
+            if (currentRole === 'admin') {
+                // Default Admin Credentials
+                if (user === 'admin' && pass === 'admin123') { 
+                    showSession('Admin', 'ADMIN');
+                    showScreen('screen-admin');
+                    startCamera('video-admin');
+                } else {
+                    msg.innerHTML = "<span class='text-red-400'>Maling Admin Username o Password! (Default: admin / admin123)</span>";
+                }
+            } else {
+                if (!user) {
+                    msg.innerHTML = "<span class='text-red-400'>Ilagay ang iyong Username / Staff ID!</span>";
+                    return;
+                }
+                showSession(user, 'STAFF');
+                showScreen('screen-staff');
+                startCamera('video-staff');
+                initFaceApi();
+            }
+        }
+
+        function logout() {
+            document.getElementById('user-session').classList.add('hidden');
+            showScreen('screen-login');
+        }
+
+        function showSession(name, role) {
+            document.getElementById('user-session').classList.remove('hidden');
+            document.getElementById('session-badge').innerText = `${role}: ${name}`;
+        }
+
+        function showScreen(id) {
+            ['screen-login', 'screen-admin', 'screen-staff'].forEach(s => {
+                document.getElementById(s).classList.toggle('hidden', s !== id);
+            });
+        }
+
+        async function startCamera(videoId) {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                document.getElementById(videoId).srcObject = stream;
+            } catch (e) {
+                console.error("Camera access failed", e);
+            }
+        }
+
+        async function initFaceApi() {
+            const status = document.getElementById('staff-scan-status');
+            status.innerText = "Loading Face Recognition AI...";
+            const MODEL_URL = 'https://justadudewhohacks.github.io/face-api.js/models';
+            await face-api.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+            await face-api.nets.faceLandmark64Net.loadFromUri(MODEL_URL);
+            await face-api.nets.faceRecognitionNet.loadFromUri(MODEL_URL);
+            
+            updateMatcher();
+            status.innerText = `Ready! Humarap sa camera para mag-${logType}.`;
+            runScanner();
+        }
+
+        function updateMatcher() {
+            if (registeredUsers.length === 0) return;
+            const labeled = registeredUsers.map(u => new face-api.LabeledFaceDescriptors(u.name, [new Float32Array(u.descriptor)]));
+            faceMatcher = new face-api.FaceMatcher(labeled, 0.6);
+        }
+
+        async function captureAndRegister() {
+            const id = document.getElementById('reg-id').value.trim();
+            const name = document.getElementById('reg-name').value.trim();
+            const status = document.getElementById('reg-status');
+
+            if (!id || !name) {
+                status.innerHTML = "<span class='text-red-400'>Punan ang ID at Name!</span>";
+                return;
+            }
+
+            status.innerText = "Scanning face... Huwag gumalaw.";
+            const video = document.getElementById('video-admin');
+            const detection = await face-api.detectSingleFace(video, new face-api.TinyFaceDetectorOptions()).withFaceLandmarks().withFaceDescriptor();
+
+            if (!detection) {
+                status.innerHTML = "<span class='text-red-400'>Walang mukhang nadetect! Humarap nang maayos.</span>";
+                return;
+            }
+
+            registeredUsers.push({ id, name, descriptor: Array.from(detection.descriptor) });
+            localStorage.setItem('face_hr_users', JSON.stringify(registeredUsers));
+            updateMatcher();
+
+            status.innerHTML = `<span class='text-emerald-400'>Narehistro na si <b>${name}</b>!</span>`;
+            document.getElementById('reg-id').value = '';
+            document.getElementById('reg-name').value = '';
+        }
+
+        function setLogType(type) {
+            logType = type;
+            document.getElementById('btn-in').className = type === 'IN' ? "flex-1 py-3 px-6 rounded-xl font-bold bg-emerald-600 text-white shadow-lg border-2 border-emerald-400" : "flex-1 py-3 px-6 rounded-xl font-bold bg-slate-800 text-slate-400 border border-slate-700 hover:text-white";
+            document.getElementById('btn-out').className = type === 'OUT' ? "flex-1 py-3 px-6 rounded-xl font-bold bg-rose-600 text-white shadow-lg border-2 border-rose-400" : "flex-1 py-3 px-6 rounded-xl font-bold bg-slate-800 text-slate-400 border border-slate-700 hover:text-white";
+            document.getElementById('staff-scan-status').innerText = `Pumili ng ${type}. Humarap sa camera.`;
+        }
+
+        async function runScanner() {
+            const video = document.getElementById('video-staff');
+            const status = document.getElementById('staff-scan-status');
+
+            setInterval(async () => {
+                if (registeredUsers.length === 0) {
+                    status.innerHTML = "<span class='text-amber-400'>Walang nakarehistrong staff. Magrehistro muna sa Admin.</span>";
+                    return;
+                }
+
+                const detection = await face-api.detectSingleFace(video, new face-api.TinyFaceDetectorOptions()).withFaceLandmarks().withFaceDescriptor();
+
+                if (detection && faceMatcher) {
+                    const match = faceMatcher.findBestMatch(detection.descriptor);
+                    if (match.label !== 'unknown') {
+                        const now = new Date().toLocaleTimeString();
+                        status.innerHTML = `<span class='text-emerald-400 text-xl font-bold'>SUCCESS! [${logType}] Recorded for ${match.label} at ${now}</span>`;
+                    } else {
+                        status.innerHTML = "<span class='text-red-400'>Hindi kilala ang mukha. Magparehistro sa Admin.</span>";
+                    }
+                }
+            }, 2500);
+        }
+    </script>
+</body>
+</html>
